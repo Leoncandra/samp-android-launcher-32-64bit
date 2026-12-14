@@ -62,13 +62,13 @@ jobs:
 
           cm_path = "app/src/main/cpp/multiplayer/CMakeLists.txt"
           if os.path.exists(cm_path):
-              with open(cm_path, "r", encoding="utf-8") as fh:
+              with open(cm_path, "r", encoding="latin-1", newline="") as fh:
                   cm = fh.read()
               target = "${CMAKE_CURRENT_LIST_DIR}/game/Core/"
               has_game = any(line.strip() in ("${CMAKE_CURRENT_LIST_DIR}/game", "${CMAKE_CURRENT_LIST_DIR}/game/") for line in cm.splitlines())
               if target in cm and not has_game:
                   cm = cm.replace(target, target + "\n    ${CMAKE_CURRENT_LIST_DIR}/game/")
-                  with open(cm_path, "w", encoding="utf-8") as fh:
+                  with open(cm_path, "w", encoding="latin-1", newline="") as fh:
                       fh.write(cm)
                   print("Added game/ to include_directories")
 
@@ -84,7 +84,7 @@ jobs:
                   if not f.endswith((".c", ".cc", ".cpp", ".cxx", ".h", ".hpp")):
                       continue
                   fp = os.path.join(r, f)
-                  with open(fp, "r", encoding="utf-8", errors="ignore") as fh:
+                  with open(fp, "r", encoding="latin-1", newline="") as fh:
                       txt = fh.read()
 
                   def repl(m):
@@ -105,7 +105,7 @@ jobs:
 
                   new_txt = re.sub(r'#include\s+"([^"]+)"', repl, txt)
                   if new_txt != txt:
-                      with open(fp, "w", encoding="utf-8") as fh:
+                      with open(fp, "w", encoding="latin-1", newline="") as fh:
                           fh.write(new_txt)
           EOF
 
