@@ -55,10 +55,22 @@ jobs:
           }
           EOF
 
-      - name: Fix C++ include case sensitivity for Linux
+      - name: Fix C++ include case sensitivity and CMake game include path
         run: |
           python3 - << 'EOF'
           import os, re
+
+          cm_path = "app/src/main/cpp/multiplayer/CMakeLists.txt"
+          if os.path.exists(cm_path):
+              with open(cm_path, "r", encoding="utf-8") as fh:
+                  cm = fh.read()
+              target = "${CMAKE_CURRENT_LIST_DIR}/game/Core/"
+              has_game = any(line.strip() in ("${CMAKE_CURRENT_LIST_DIR}/game", "${CMAKE_CURRENT_LIST_DIR}/game/") for line in cm.splitlines())
+              if target in cm and not has_game:
+                  cm = cm.replace(target, target + "\n    ${CMAKE_CURRENT_LIST_DIR}/game/")
+                  with open(cm_path, "w", encoding="utf-8") as fh:
+                      fh.write(cm)
+                  print("Added game/ to include_directories")
 
           cpp_root = "app/src/main/cpp"
           all_files = []
@@ -82,14 +94,12 @@ jobs:
                       norm = os.path.normpath(os.path.join(r, inc)).replace("\\", "/")
                       if norm.lower() in lower_map:
                           rel = os.path.relpath(lower_map[norm.lower()], r).replace("\\", "/")
-                          print(f"Fixed {inc} -> {rel} in {fp}")
                           return f'#include "{rel}"'
                       inc_clean = inc.lstrip("./")
                       matches = [p for p in all_files if p.lower().endswith("/" + inc_clean.lower())]
                       if matches:
                           parts = inc_clean.split("/")
                           tail = "/".join(matches[0].split("/")[-len(parts):])
-                          print(f"Fixed {inc} -> {tail} in {fp}")
                           return f'#include "{tail}"'
                       return m.group(0)
 
