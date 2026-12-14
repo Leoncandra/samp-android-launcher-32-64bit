@@ -20,6 +20,50 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
+      - name: Fix C++ include case sensitivity for Linux
+        run: |
+          python3 - << 'EOF'
+          import os, re
+
+          cpp_root = "app/src/main/cpp"
+          all_files = []
+          for r, _, fs in os.walk(cpp_root):
+              for f in fs:
+                  all_files.append(os.path.join(r, f).replace("\\", "/"))
+          lower_map = {p.lower(): p for p in all_files}
+
+          for r, _, fs in os.walk(cpp_root):
+              for f in fs:
+                  if not f.endswith((".c", ".cc", ".cpp", ".cxx", ".h", ".hpp")):
+                      continue
+                  fp = os.path.join(r, f)
+                  with open(fp, "r", encoding="utf-8", errors="ignore") as fh:
+                      txt = fh.read()
+
+                  def repl(m):
+                      inc = m.group(1).replace("\\", "/")
+                      if os.path.exists(os.path.join(r, inc)) or any(p.endswith("/" + inc) for p in all_files):
+                          return m.group(0)
+                      norm = os.path.normpath(os.path.join(r, inc)).replace("\\", "/")
+                      if norm.lower() in lower_map:
+                          rel = os.path.relpath(lower_map[norm.lower()], r).replace("\\", "/")
+                          print(f"Fixed {inc} -> {rel} in {fp}")
+                          return f'#include "{rel}"'
+                      inc_clean = inc.lstrip("./")
+                      matches = [p for p in all_files if p.lower().endswith("/" + inc_clean.lower())]
+                      if matches:
+                          parts = inc_clean.split("/")
+                          tail = "/".join(matches[0].split("/")[-len(parts):])
+                          print(f"Fixed {inc} -> {tail} in {fp}")
+                          return f'#include "{tail}"'
+                      return m.group(0)
+
+                  new_txt = re.sub(r'#include\s+"([^"]+)"', repl, txt)
+                  if new_txt != txt:
+                      with open(fp, "w", encoding="utf-8") as fh:
+                          fh.write(new_txt)
+          EOF
+
       - name: Install Android NDK 26.2 & CMake
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
